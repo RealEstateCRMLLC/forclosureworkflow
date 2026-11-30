@@ -1,4 +1,5 @@
-import { NoticeParser, ParsedLead } from "./core";
+import { NoticeParser } from "./core.ts";
+import type { ParsedLead } from "./core.ts";
 
 export class MacombCountyParser extends NoticeParser {
   public countyIdentifier = "MI_MACOMB";
@@ -20,21 +21,26 @@ export class MacombCountyParser extends NoticeParser {
     }
 
     // Heuristic 2: Owner Name
-    const mortgagorMatch = cleanText.match(/(?:made by|mortgagor\(s\),|mortgagor:)\s+([A-Za-z\s]+?)(?:,|to|husband|wife|an|a single)/i);
+    // Terminators must be whole words/delimiters: bare "an"/"to" alternatives
+    // matched INSIDE names (lazy capture stopped at the "an" in "Jane",
+    // returning "J").
+    const mortgagorMatch = cleanText.match(/(?:made by|mortgagor\(s\),|mortgagor:)\s+([A-Za-z][A-Za-z\s]*?)(?:,|\s+to\s+|\s+husband\b|\s+wife\b|\s+an\s+|\s+a single\b)/i);
     if (mortgagorMatch && mortgagorMatch[1]) {
       ownerName = mortgagorMatch[1].trim();
     }
 
     // Heuristic 3: Property Address vs Legal Description
-    const addressMatch = cleanText.match(/(\d+\s+[A-Za-z0-9\s]+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Court|Ct|Lane|Ln|Trail|Way|Place|Pl)[A-Za-z0-9\s,]*)/i);
+    // Structured capture (street / city / zip as separate groups). The old
+    // greedy trailing class ate the rest of the sentence, and its unanchored
+    // lazy city split returned a single letter ("S" for "Sterling Heights");
+    // the unbounded suffix alternation also matched "Pl" inside "Pleasant",
+    // misclassifying legal descriptions as street addresses.
+    const addressMatch = cleanText.match(/(\d+\s+[A-Za-z][A-Za-z0-9\s]*?\s(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Court|Ct|Lane|Ln|Trail|Way|Place|Pl)\b\.?)(?:\s*,\s*([A-Za-z][A-Za-z\s]*?)(?=\s*(?:,\s*MI\b|\d{5}\b|$)))?(?:\s*,\s*MI)?\s*(\d{5})?\b/i);
 
     if (addressMatch) {
-      propertyAddress = addressMatch[1].trim();
-      const miMatch = propertyAddress.match(/(.+?),\s*(.+?)(?:,\s*MI)?\s*(\d{5})?/i);
-      if (miMatch) {
-          if(miMatch[2]) city = miMatch[2].trim();
-          if(miMatch[3]) zip = miMatch[3].trim();
-      }
+      propertyAddress = addressMatch[0].trim();
+      if (addressMatch[2]) city = addressMatch[2].trim();
+      if (addressMatch[3]) zip = addressMatch[3].trim();
     } else {
       const legalDescMatch = cleanText.match(/(?:Lot|Parcel|Block)\s+[A-Za-z0-9\s,]+/i);
       if (legalDescMatch) {

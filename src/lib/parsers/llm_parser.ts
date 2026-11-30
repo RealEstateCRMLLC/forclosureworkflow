@@ -1,4 +1,5 @@
-import { NoticeParser, ParsedLead } from "./core";
+import { NoticeParser } from "./core.ts";
+import type { ParsedLead } from "./core.ts";
 import OpenAI from "openai";
 
 // DeepSeek is OpenAI-compatible; point the SDK at it when DEEPSEEK_API_KEY is set.
