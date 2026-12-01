@@ -1,5 +1,10 @@
 const { createServer } = require("http");
-const { URL } = require("url");
+// NOTE: Next's request handler expects the Node url.parse(url, true) shape
+// ({ pathname, query }). Passing a WHATWG URL (new URL(...)) breaks Next 16's
+// basePath handling: every request 308-redirects to ITSELF (verified A/B
+// against the standalone server on the same build — standalone 200, custom
+// server infinite-308 loop). Keep parse(), not new URL().
+const { parse } = require("url");
 const next = require("next");
 const { Server } = require("socket.io");
 
@@ -9,7 +14,7 @@ const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
   const server = createServer((req, res) => {
-    const parsedUrl = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
+    const parsedUrl = parse(req.url || "/", true);
     handle(req, res, parsedUrl);
   });
 
