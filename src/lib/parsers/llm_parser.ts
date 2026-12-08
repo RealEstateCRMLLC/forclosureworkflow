@@ -65,7 +65,7 @@ ${cleanText}
   }
 
   // Override the sync parse method to throw, as LLM is async
-  public parse(text: string, source: string): ParsedLead {
+  public parse(_text: string, _source: string): ParsedLead {
       throw new Error("LLMNoticeParser must be called using parseAsync(). Sync parse() is unsupported.");
   }
 }
